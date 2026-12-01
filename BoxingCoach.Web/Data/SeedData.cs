@@ -65,8 +65,7 @@ public static class SeedData
     }
 
     /// <summary>
-    /// Ensures the administrator role exists and grants it to already-registered users whose email
-    /// addresses appear in the <c>Admin:Emails</c> configuration section.
+    /// Reconciles administrators against explicitly configured, confirmed Identity user IDs.
     /// </summary>
     /// <remarks>
     /// Configuration does not create user accounts. This preserves Identity's registration and
@@ -87,15 +86,43 @@ public static class SeedData
 
         var configuration = services.GetRequiredService<IConfiguration>();
         var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
-        foreach (var email in configuration.GetSection("Admin:Emails").Get<string[]>() ?? [])
+        var configuredIds = (configuration.GetSection("Admin:UserIds").Get<string[]>() ?? [])
+            .Select(id => id.Trim())
+            .Where(id => id.Length > 0)
+            .ToHashSet(StringComparer.Ordinal);
+
+        // Revoke legacy email-based grants as well as IDs removed from configuration.
+        foreach (var existing in await userManager.GetUsersInRoleAsync(administratorRole))
         {
-            var user = await userManager.FindByEmailAsync(email.Trim());
-            if (user is not null && !await userManager.IsInRoleAsync(user, administratorRole))
+            if (!configuredIds.Contains(existing.Id) || !await userManager.IsEmailConfirmedAsync(existing))
+            {
+                var result = await userManager.RemoveFromRoleAsync(existing, administratorRole);
+                if (!result.Succeeded)
+                {
+                    throw new InvalidOperationException($"Could not revoke administrator access: {string.Join(", ", result.Errors.Select(error => error.Description))}");
+                }
+                var stampResult = await userManager.UpdateSecurityStampAsync(existing);
+                if (!stampResult.Succeeded)
+                {
+                    throw new InvalidOperationException($"Could not invalidate administrator sessions: {string.Join(", ", stampResult.Errors.Select(error => error.Description))}");
+                }
+            }
+        }
+
+        foreach (var id in configuredIds)
+        {
+            var user = await userManager.FindByIdAsync(id);
+            if (user is null || !await userManager.IsEmailConfirmedAsync(user))
+            {
+                throw new InvalidOperationException("A configured administrator ID does not identify a confirmed user.");
+            }
+
+            if (!await userManager.IsInRoleAsync(user, administratorRole))
             {
                 var result = await userManager.AddToRoleAsync(user, administratorRole);
                 if (!result.Succeeded)
                 {
-                    throw new InvalidOperationException($"Could not grant administrator access to '{email}': {string.Join(", ", result.Errors.Select(error => error.Description))}");
+                    throw new InvalidOperationException($"Could not grant administrator access: {string.Join(", ", result.Errors.Select(error => error.Description))}");
                 }
             }
         }

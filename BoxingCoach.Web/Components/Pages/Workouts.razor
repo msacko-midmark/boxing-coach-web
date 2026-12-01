@@ -32,10 +32,11 @@
                 <ol class="exercise-list">
                     @foreach (var exercise in plan.Exercises.OrderBy(item => item.Sequence))
                     {
-                        <li><span>@exercise.Name</span><small>@exercise.Rounds x @(exercise.SecondsPerRound / 60)m</small></li>
+                        <li><span>@exercise.Name</span><small>@exercise.Rounds x @FormatDuration(exercise.SecondsPerRound)</small></li>
                     }
                 </ol>
-                <div class="workout-meta"><strong>@plan.DurationMinutes min</strong><span>Level @plan.Difficulty</span></div>
+                <div class="workout-meta"><strong>~@plan.DurationMinutes min estimated</strong><span>Level @plan.Difficulty</span></div>
+                <p>Listed drills: @FormatDuration(plan.Exercises.Sum(item => item.Rounds * item.SecondsPerRound)). Rest, warm-up, and cooldown are not specified.</p>
                 <a class="card-action" href="log/@plan.Id">Log this workout <span aria-hidden="true">-></span></a>
             </article>
         }
@@ -48,6 +49,13 @@
     private List<WorkoutPlan> plans = [];
     private HashSet<int> recommendedIds = [];
     private IEnumerable<WorkoutPlan> FilteredPlans => selectedFocus == "All" ? plans : plans.Where(plan => plan.Focus == selectedFocus);
+
+    private static string FormatDuration(int seconds) => seconds switch
+    {
+        < 60 => $"{seconds} sec",
+        _ when seconds % 60 == 0 => $"{seconds / 60} min",
+        _ => $"{seconds / 60} min {seconds % 60} sec"
+    };
 
     protected override async Task OnInitializedAsync()
     {

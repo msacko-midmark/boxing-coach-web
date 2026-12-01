@@ -46,19 +46,20 @@ The default SQLite database is created automatically as a local file in the app 
 - Responsive UI with Blazor Server interactive components
 - Health endpoint at `/healthz`
 
-## Default Admin Configuration
+## Email limitations
 
-Administrative backup access is controlled by the `Admin:Emails` configuration section. Add a trusted email to enable the role after the account exists:
+The app does not send email or require account confirmation to sign in. Email confirmation, email changes, and password recovery by email are unavailable until a real email provider is configured. This configuration is not suitable for public production use.
 
-```json
-{
-  "Admin": {
-    "Emails": ["admin@example.com"]
-  }
-}
-```
+## Administrator configuration
 
-In production, prefer environment variables or deployment secrets such as `Admin__Emails__0=admin@example.com`. Sign out and sign back in after the first role grant so the updated claims are loaded in the authentication cookie.
+1. Register the account and enable an authenticator under Account > Two-factor authentication. A trusted operator must verify and confirm the email separately; the app currently cannot send a confirmation link.
+2. Obtain the account's Identity user ID through a trusted operator or a secured database query.
+3. Configure `Admin__UserIds__0` with that exact ID using deployment configuration or secrets, then restart the app.
+4. If the browser was previously remembered, select **Forget this browser** under Account > Two-factor authentication. Sign out and sign in using a password and authenticator code. Do **not** choose “Remember this machine”; administrator operations require a fresh MFA-authenticated session. Passkey-only sign-in does not currently satisfy this policy.
+
+Only confirmed accounts explicitly listed in `Admin:UserIds` can receive the role. Startup removes old and unlisted administrator grants; removing an ID also prevents subsequent backup operations. No administrator is configured by default. Configuration is authoritative, so do not edit the database role manually.
+
+Account POST requests are rate limited by the connecting IP, and repeated failed password attempts use Identity lockout. When deploying behind a proxy, configure trusted forwarded headers and networks for the hosting environment; otherwise clients may share the proxy's limit.
 
 ## Database Notes
 
@@ -66,6 +67,7 @@ In production, prefer environment variables or deployment secrets such as `Admin
 - The `DatabaseBackups__Directory` setting can redirect backups to durable storage.
 - Restores create a `pre-restore` snapshot before replacing current data.
 - The backup lock is process-local and is not a distributed lock for multi-instance coordination.
+- Account deletion removes profile and session data from the active database. Existing backups may retain deleted data; operators must define retention, secure backups, and handle deletion if restoring an older snapshot.
 
 ## Validation
 

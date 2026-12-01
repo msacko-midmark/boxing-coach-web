@@ -19,11 +19,11 @@
             <label for="plan">Workout</label>
             <InputSelect id="plan" class="form-select" @bind-Value="entry.WorkoutPlanId">
                 <option value="0">Select a workout</option>
-                @foreach (var plan in plans) { <option value="@plan.Id">@plan.Name - @plan.DurationMinutes min</option> }
+                @foreach (var plan in plans) { <option value="@plan.Id">@plan.Name - ~@plan.DurationMinutes min estimated</option> }
             </InputSelect>
         </div>
         <div class="form-grid">
-            <div class="form-section"><label for="duration">Minutes completed</label><InputNumber id="duration" class="form-control" @bind-Value="entry.DurationMinutes" /></div>
+            <div class="form-section"><label for="duration">Minutes completed (adjust to actual time)</label><InputNumber id="duration" class="form-control" @bind-Value="entry.DurationMinutes" /></div>
             <div class="form-section"><label for="effort">Effort (1-10)</label><InputNumber id="effort" class="form-control" @bind-Value="entry.Effort" /></div>
             <div class="form-section"><label for="rating">Quality (1-5)</label><InputNumber id="rating" class="form-control" @bind-Value="entry.Rating" /></div>
         </div>

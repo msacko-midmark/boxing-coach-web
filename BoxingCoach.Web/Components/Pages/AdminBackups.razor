@@ -1,7 +1,9 @@
 @page "/admin/backups"
-@attribute [Authorize(Roles = "Administrator")]
+@attribute [Authorize(Policy = "AdministratorMfa")]
 @inject IDatabaseBackupService BackupService
 @inject ILogger<AdminBackups> Logger
+@inject IAuthorizationService AuthorizationService
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
 <PageTitle>Database Backups | Cornerwork</PageTitle>
 
@@ -123,6 +125,14 @@
 
     private async Task RunOperationAsync(Func<Task> operation)
     {
+        var principal = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
+        if (!(await AuthorizationService.AuthorizeAsync(principal, "AdministratorMfa")).Succeeded)
+        {
+            hasError = true;
+            statusMessage = "Administrator access is no longer authorized. Sign in again with two-factor authentication.";
+            return;
+        }
+
         isBusy = true;
         hasError = false;
         statusMessage = null;

@@ -10,6 +10,7 @@ using Microsoft.Extensions.Primitives;
 using BoxingCoach.Web.Components.Account.Pages;
 using BoxingCoach.Web.Components.Account.Pages.Manage;
 using BoxingCoach.Web.Data;
+using BoxingCoach.Web.Services;
 
 namespace Microsoft.AspNetCore.Routing;
 
@@ -114,7 +115,7 @@ internal static class IdentityComponentsEndpointRouteBuilderExtensions
         manageGroup.MapPost("/DownloadPersonalData", async (
             HttpContext context,
             [FromServices] UserManager<ApplicationUser> userManager,
-            [FromServices] AuthenticationStateProvider authenticationStateProvider) =>
+            [FromServices] PersonalDataService personalDataService) =>
         {
             var user = await userManager.GetUserAsync(context.User);
             if (user is null)
@@ -141,7 +142,8 @@ internal static class IdentityComponentsEndpointRouteBuilderExtensions
             }
 
             personalData.Add("Authenticator Key", (await userManager.GetAuthenticatorKeyAsync(user))!);
-            var fileBytes = JsonSerializer.SerializeToUtf8Bytes(personalData);
+            var trainingData = await personalDataService.ExportAsync(userId);
+            var fileBytes = JsonSerializer.SerializeToUtf8Bytes(new { Identity = personalData, Training = trainingData });
 
             context.Response.Headers.TryAdd("Content-Disposition", "attachment; filename=PersonalData.json");
             return TypedResults.File(fileBytes, contentType: "application/json", fileDownloadName: "PersonalData.json");
