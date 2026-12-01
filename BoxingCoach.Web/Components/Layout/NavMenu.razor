@@ -45,7 +45,7 @@
 
         <AuthorizeView>
             <Authorized>
-                <AuthorizeView Roles="Administrator">
+                <AuthorizeView Policy="AdministratorMfa">
                     <Authorized Context="adminContext">
                         <div class="nav-kicker">Administration</div>
                         <div class="nav-item px-3">

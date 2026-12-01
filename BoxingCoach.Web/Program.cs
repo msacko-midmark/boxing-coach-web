@@ -5,6 +5,8 @@ using BoxingCoach.Web.Components;
 using BoxingCoach.Web.Components.Account;
 using BoxingCoach.Web.Data;
 using BoxingCoach.Web.Services;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authorization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,6 +27,13 @@ builder.Services.AddRazorComponents()
 // The Identity system is configured as a cookie-based app so that protected pages can authorize
 // users without additional custom token infrastructure.
 builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddAuthorization(options =>
+    options.AddPolicy("AdministratorMfa", policy => policy
+        .RequireAuthenticatedUser()
+        .RequireRole("Administrator")
+        .RequireClaim("amr", "mfa")
+        .AddRequirements(new AdministratorRequirement())));
+builder.Services.AddScoped<IAuthorizationHandler, AdministratorAuthorizationHandler>();
 builder.Services.AddScoped<IdentityRedirectManager>();
 builder.Services.AddScoped<AuthenticationStateProvider, IdentityRevalidatingAuthenticationStateProvider>();
 
@@ -47,6 +56,7 @@ builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
     {
         options.SignIn.RequireConfirmedAccount = false;
+        options.User.RequireUniqueEmail = true;
         options.Stores.SchemaVersion = IdentitySchemaVersions.Version3;
     })
     .AddRoles<IdentityRole>()
@@ -61,8 +71,31 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
 // it can read the user-specific profile data associated with the active circuit.
 builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
 builder.Services.AddScoped<CoachRecommendationService>();
+builder.Services.AddScoped<PersonalDataService>();
 builder.Services.AddSingleton<IDatabaseBackupService, DatabaseBackupService>();
 builder.Services.AddHealthChecks();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+    {
+        // Restrict account submissions without limiting Blazor's long-lived connections.
+        if (!HttpMethods.IsPost(context.Request.Method) ||
+            !context.Request.Path.StartsWithSegments("/Account", StringComparison.OrdinalIgnoreCase))
+        {
+            return RateLimitPartition.GetNoLimiter("unlimited");
+        }
+
+        var address = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(address, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 20,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        });
+    });
+});
 
 var app = builder.Build();
 
@@ -80,9 +113,10 @@ else
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
-app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
+app.UseRateLimiter();
+app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseAntiforgery();
 
 app.MapStaticAssets();

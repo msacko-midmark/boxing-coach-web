@@ -25,7 +25,6 @@
 	{
 		<section class="stat-grid" aria-label="Training summary">
 			<div class="stat-block"><span>Sessions</span><strong>@sessionCount</strong><small>all time</small></div>
-			<div class="stat-block"><span>Rounds logged</span><strong>@estimatedRounds</strong><small>estimated</small></div>
 			<div class="stat-block"><span>Minutes</span><strong>@totalMinutes</strong><small>under the lights</small></div>
 			<div class="stat-block accent"><span>This week</span><strong>@weeklySessions</strong><small>sessions complete</small></div>
 		</section>
@@ -42,8 +41,8 @@
 						<div class="card-topline"><span class="focus-tag">@plan.Focus</span><span>Level @plan.Difficulty</span></div>
 						<h3>@plan.Name</h3>
 						<p>@plan.Description</p>
-						<div class="workout-meta"><strong>@plan.DurationMinutes min</strong><span>@plan.Exercises.Sum(item => item.Rounds) rounds</span></div>
-						<a class="card-action" href="log/@plan.Id">Start this session <span aria-hidden="true">-></span></a>
+						<div class="workout-meta"><strong>~@plan.DurationMinutes min</strong><span>@plan.Exercises.Sum(item => item.Rounds) planned rounds</span></div>
+						<a class="card-action" href="log/@plan.Id">Log this workout <span aria-hidden="true">-></span></a>
 					</article>
 				}
 			</div>
@@ -56,7 +55,6 @@
 	private int sessionCount;
 	private int weeklySessions;
 	private int totalMinutes;
-	private int estimatedRounds;
 	private IReadOnlyList<WorkoutPlan> recommendations = [];
 
 	protected override async Task OnInitializedAsync()
@@ -74,7 +72,6 @@
 
 		sessionCount = sessions.Count;
 		totalMinutes = sessions.Sum(item => item.DurationMinutes);
-		estimatedRounds = totalMinutes / 3;
 		weeklySessions = sessions.Count(item => item.CompletedAtUtc >= DateTime.UtcNow.AddDays(-7));
 		recommendations = await Coach.GetRecommendationsAsync(profile);
 		loading = false;

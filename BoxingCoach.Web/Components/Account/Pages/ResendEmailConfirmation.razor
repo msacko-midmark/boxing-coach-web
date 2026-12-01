@@ -16,6 +16,10 @@
 
 <h1>Resend email confirmation</h1>
 <h2>Enter your email.</h2>
+@if (EmailSender is IdentityNoOpEmailSender)
+{
+    <p role="alert">Email confirmation is unavailable. Contact the site administrator.</p>
+}
 <hr />
 <StatusMessage Message="@message" />
 <div class="row">
@@ -46,6 +50,12 @@
 
     private async Task OnValidSubmitAsync()
     {
+        if (EmailSender is IdentityNoOpEmailSender)
+        {
+            message = "Error: Email confirmation is unavailable.";
+            return;
+        }
+
         var user = await UserManager.FindByEmailAsync(Input.Email!);
         if (user is null)
         {
