@@ -21,6 +21,11 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Restore tools
         run: dotnet tool restore
 
@@ -32,6 +37,9 @@ jobs:
 
       - name: Test
         run: dotnet test BoxingCoach.Web.slnx --configuration Release --no-build
+
+      - name: Test workout player timing
+        run: node --test .\BoxingCoach.Web.Tests\workout-player.test.mjs
 
   docker:
     runs-on: ubuntu-latest

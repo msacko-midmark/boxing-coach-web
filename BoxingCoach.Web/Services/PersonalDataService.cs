@@ -17,9 +17,14 @@ public sealed class PersonalDataService(ApplicationDbContext dbContext, UserMana
         var sessions = await dbContext.WorkoutSessions.AsNoTracking()
             .Where(item => item.UserId == userId)
             .OrderBy(item => item.CompletedAtUtc)
-            .Select(item => new SessionExport(item.WorkoutPlan.Name, item.CompletedAtUtc, item.DurationMinutes, item.Effort, item.Rating, item.Notes))
+            .Select(item => new SessionExport(item.WorkoutPlan.Name, item.CompletedAtUtc, item.DurationMinutes, item.Effort, item.Rating, item.Notes, item.CompletedRounds))
             .ToListAsync();
-        return new TrainingDataExport(profile, sessions);
+        var weekly = await dbContext.WeeklyWorkouts.AsNoTracking()
+            .Where(item => item.UserId == userId)
+            .OrderBy(item => item.WeekStart).ThenBy(item => item.DayOffset)
+            .Select(item => new WeeklyWorkoutExport(item.WeekStart, item.DayOffset, item.WorkoutPlan.Name, item.Skipped))
+            .ToListAsync();
+        return new TrainingDataExport(profile, sessions, weekly);
     }
 
     /// <summary>Deletes account and training records together, rolling back if Identity deletion fails.</summary>
@@ -28,6 +33,7 @@ public sealed class PersonalDataService(ApplicationDbContext dbContext, UserMana
         // Identity and this service share the scoped context, so all deletes use one transaction.
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
         await dbContext.WorkoutSessions.Where(item => item.UserId == user.Id).ExecuteDeleteAsync();
+        await dbContext.WeeklyWorkouts.Where(item => item.UserId == user.Id).ExecuteDeleteAsync();
         await dbContext.AthleteProfiles.Where(item => item.UserId == user.Id).ExecuteDeleteAsync();
         var result = await userManager.DeleteAsync(user);
         if (!result.Succeeded)
@@ -41,6 +47,7 @@ public sealed class PersonalDataService(ApplicationDbContext dbContext, UserMana
     }
 }
 
-public sealed record TrainingDataExport(ProfileExport? Profile, IReadOnlyList<SessionExport> Sessions);
+public sealed record TrainingDataExport(ProfileExport? Profile, IReadOnlyList<SessionExport> Sessions, IReadOnlyList<WeeklyWorkoutExport> WeeklyWorkouts);
 public sealed record ProfileExport(int ExperienceLevel, int TrainingDaysPerWeek, int PreferredMinutes, string PrimaryGoal);
-public sealed record SessionExport(string WorkoutName, DateTime CompletedAtUtc, int DurationMinutes, int Effort, int Rating, string Notes);
+public sealed record SessionExport(string WorkoutName, DateTime CompletedAtUtc, int DurationMinutes, int? Effort, int? Rating, string Notes, int? CompletedRounds);
+public sealed record WeeklyWorkoutExport(DateOnly WeekStart, int DayOffset, string WorkoutName, bool Skipped);

@@ -33,18 +33,22 @@ public class WorkoutSession
     public DateTime CompletedAtUtc { get; set; } = DateTime.UtcNow;
 
     /// <summary>Gets or sets the athlete's actual workout duration in minutes.</summary>
-    [Range(1, 300)]
+    [Range(1, 10080)]
     public int DurationMinutes { get; set; }
 
     /// <summary>Gets or sets perceived exertion on a scale from 1 to 10.</summary>
     [Range(1, 10)]
-    public int Effort { get; set; } = 5;
+    public int? Effort { get; set; }
 
     /// <summary>Gets or sets the athlete's workout-quality rating on a scale from 1 to 5.</summary>
     [Range(1, 5)]
-    public int Rating { get; set; } = 3;
+    public int? Rating { get; set; }
 
     /// <summary>Gets or sets optional free-form reflections captured after training.</summary>
     [MaxLength(500)]
     public string Notes { get; set; } = string.Empty;
+
+    public Guid? PlayerSessionId { get; set; }
+
+    public int? CompletedRounds { get; set; }
 }

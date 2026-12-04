@@ -21,7 +21,7 @@
                 <article class="history-row">
                     <div class="history-date"><strong>@session.CompletedAtUtc.ToLocalTime().ToString("dd")</strong><span>@session.CompletedAtUtc.ToLocalTime().ToString("MMM")</span></div>
                     <div class="history-main"><span class="focus-tag">@session.WorkoutPlan.Focus</span><h2>@session.WorkoutPlan.Name</h2><p>@(string.IsNullOrWhiteSpace(session.Notes) ? "No corner notes." : session.Notes)</p></div>
-                    <div class="history-metrics"><span><strong>@session.DurationMinutes</strong> min</span><span><strong>@session.Effort</strong>/10 effort</span><span><strong>@session.Rating</strong>/5 quality</span></div>
+                    <div class="history-metrics"><span><strong>@session.DurationMinutes</strong> min@(session.PlayerSessionId.HasValue ? " (timer, rounded)" : "")</span><span><strong>@(session.Effort?.ToString() ?? "—")</strong>/10 effort</span><span><strong>@(session.Rating?.ToString() ?? "—")</strong>/5 quality</span>@if (session.CompletedRounds.HasValue) { <span>@session.CompletedRounds rounds timed</span> }</div>
                 </article>
             }
         </div>

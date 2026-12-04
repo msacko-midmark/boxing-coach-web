@@ -1,0 +1,74 @@
+@page "/week"
+@attribute [Authorize]
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject UserManager<ApplicationUser> UserManager
+@inject WeeklyPlanService WeeklyPlans
+
+<PageTitle>Weekly plan | Cornerwork</PageTitle>
+<div class="page-shell narrow-shell">
+    <header class="page-heading"><div><span class="eyebrow">Your week</span><h1>Make a plan.</h1>
+        <p>Suggested sessions follow your training-days preference. Dates use UTC; suggestions are not medical advice.</p></div>
+        <a href="profile">Adjust preferences for next week</a></header>
+    <p>Week of @week.ToString("MMM d, yyyy")</p>
+    @if (loading) { <p>Building your plan...</p> }
+    else if (items.Count == 0) { <p>No matching workouts are available for this week.</p> }
+    else
+    {
+        @foreach (var item in items)
+        {
+            <article @key="item.Id" class="training-form">
+                <h2>@week.AddDays(item.DayOffset).ToString("dddd, MMM d")</h2>
+                <p><strong>@item.WorkoutPlan.Name</strong> · @item.WorkoutPlan.Focus · ~@item.WorkoutPlan.DurationMinutes min</p>
+                @if (item.Skipped) { <p>Skipped</p> }
+                else { <a href="workouts/play/@item.WorkoutPlanId">Start workout</a> }
+                <div class="form-section">
+                    <label for="move-@item.Id">Move to day (swaps an existing session)</label>
+                    <select id="move-@item.Id" class="form-select" value="@item.DayOffset" disabled="@busy" @onchange="args => MoveAsync(item.Id, args)">
+                        @for (var day = 0; day < 7; day++)
+                        {
+                            <option value="@day">@week.AddDays(day).ToString("dddd, MMM d")</option>
+                        }
+                    </select>
+                </div>
+                <button type="button" class="btn btn-outline-secondary" disabled="@busy" @onclick="() => SkipAsync(item)">
+                    @(item.Skipped ? "Restore session" : "Skip session")
+                </button>
+            </article>
+        }
+    }
+    @if (error is not null) { <p role="alert" class="form-error">@error</p> }
+</div>
+
+@code {
+    private readonly DateOnly week = WeeklyPlanService.CurrentWeek(DateTime.UtcNow);
+    private List<WeeklyWorkout> items = [];
+    private string? userId;
+    private string? error;
+    private bool loading = true;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = await UserManager.GetUserAsync((await AuthenticationStateProvider.GetAuthenticationStateAsync()).User);
+        if (user is null) { error = "Sign in to see your plan."; loading = false; return; }
+        userId = user.Id;
+        items = await WeeklyPlans.GetOrCreateAsync(userId, week);
+        loading = false;
+    }
+
+    private async Task MoveAsync(int id, ChangeEventArgs args)
+    {
+        if (userId is null || !int.TryParse(args.Value?.ToString(), out var day)) return;
+        busy = true;
+        try { await WeeklyPlans.MoveAsync(userId, week, id, day); items = await WeeklyPlans.GetOrCreateAsync(userId, week); error = null; }
+        finally { busy = false; }
+    }
+
+    private async Task SkipAsync(WeeklyWorkout item)
+    {
+        if (userId is null) return;
+        busy = true;
+        try { await WeeklyPlans.SetSkippedAsync(userId, week, item.Id, !item.Skipped); items = await WeeklyPlans.GetOrCreateAsync(userId, week); error = null; }
+        finally { busy = false; }
+    }
+}

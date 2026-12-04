@@ -36,12 +36,16 @@ public class LaunchReadinessTests
         db.WorkoutSessions.AddRange(
             new WorkoutSession { UserId = first.Id, WorkoutPlan = plan, Notes = "first notes", DurationMinutes = 25 },
             new WorkoutSession { UserId = second.Id, WorkoutPlan = plan, Notes = "second notes", DurationMinutes = 30 });
+        db.WeeklyWorkouts.AddRange(
+            new WeeklyWorkout { UserId = first.Id, WorkoutPlan = plan, WeekStart = new DateOnly(2026, 12, 7), DayOffset = 0 },
+            new WeeklyWorkout { UserId = second.Id, WorkoutPlan = plan, WeekStart = new DateOnly(2026, 12, 7), DayOffset = 0 });
         await db.SaveChangesAsync();
 
         var service = scope.ServiceProvider.GetRequiredService<PersonalDataService>();
         var export = await service.ExportAsync(first.Id);
         Assert.IsNotNull(export.Profile);
         Assert.HasCount(1, export.Sessions);
+        Assert.HasCount(1, export.WeeklyWorkouts);
         Assert.AreEqual("first notes", export.Sessions[0].Notes);
         Assert.IsTrue((await service.DeleteAsync(first)).Succeeded);
 
@@ -49,9 +53,11 @@ public class LaunchReadinessTests
         Assert.IsFalse(await verification.Users.AnyAsync(user => user.Id == first.Id));
         Assert.IsFalse(await verification.AthleteProfiles.AnyAsync(profile => profile.UserId == first.Id));
         Assert.IsFalse(await verification.WorkoutSessions.AnyAsync(session => session.UserId == first.Id));
+        Assert.IsFalse(await verification.WeeklyWorkouts.AnyAsync(item => item.UserId == first.Id));
         Assert.IsTrue(await verification.Users.AnyAsync(user => user.Id == second.Id));
         Assert.IsTrue(await verification.AthleteProfiles.AnyAsync(profile => profile.UserId == second.Id));
         Assert.IsTrue(await verification.WorkoutSessions.AnyAsync(session => session.UserId == second.Id));
+        Assert.IsTrue(await verification.WeeklyWorkouts.AnyAsync(item => item.UserId == second.Id));
     }
 
     [TestMethod]

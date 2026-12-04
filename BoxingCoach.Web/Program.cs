@@ -90,6 +90,7 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
 builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
 builder.Services.AddScoped<CoachRecommendationService>();
 builder.Services.AddScoped<CommunityWorkoutService>();
+builder.Services.AddScoped<WeeklyPlanService>();
 builder.Services.AddScoped<PersonalDataService>();
 builder.Services.AddSingleton<IDatabaseBackupService, DatabaseBackupService>();
 builder.Services.AddHealthChecks();
