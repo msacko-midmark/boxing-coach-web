@@ -55,6 +55,7 @@ public class CoachRecommendationService(IDbContextFactory<ApplicationDbContext> 
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var plans = await dbContext.WorkoutPlans
+            .Where(plan => !plan.IsCommunityCreated)
             .Include(plan => plan.Exercises)
             .ToListAsync(cancellationToken);
 

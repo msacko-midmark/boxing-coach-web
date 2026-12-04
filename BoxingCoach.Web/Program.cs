@@ -9,6 +9,15 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
 
 var builder = WebApplication.CreateBuilder(args);
+var isRailway = !string.IsNullOrWhiteSpace(builder.Configuration["RAILWAY_ENVIRONMENT_ID"]);
+if (isRailway)
+{
+    if (!int.TryParse(builder.Configuration["PORT"], out var port) || port is < 1 or > 65535)
+    {
+        throw new InvalidOperationException("Railway must provide a valid PORT.");
+    }
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
 
 // The composition root is intentionally explicit so that the startup sequence remains easy to read,
 // reason about, and maintain. This application follows the standard ASP.NET Core pattern of:
@@ -45,6 +54,8 @@ builder.Services.AddAuthentication(options =>
     .AddIdentityCookies();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+connectionString = SqliteStorage.Prepare(connectionString, builder.Configuration["SQLITE_DB_PATH"], isRailway, builder.Configuration["RAILWAY_VOLUME_MOUNT_PATH"]);
+builder.Configuration["ConnectionStrings:DefaultConnection"] = connectionString;
 // Persistence: components and services request short-lived contexts from the factory. This avoids
 // retaining a non-thread-safe DbContext for the longer lifetime of a Blazor Server circuit.
 // The factory pattern is important here because a Blazor Server circuit can survive across user
@@ -71,6 +82,7 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
 // it can read the user-specific profile data associated with the active circuit.
 builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
 builder.Services.AddScoped<CoachRecommendationService>();
+builder.Services.AddScoped<CommunityWorkoutService>();
 builder.Services.AddScoped<PersonalDataService>();
 builder.Services.AddSingleton<IDatabaseBackupService, DatabaseBackupService>();
 builder.Services.AddHealthChecks();

@@ -6,6 +6,11 @@
 *.db
 *.db-shm
 *.db-wal
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
 
 # User-specific files
 *.user
@@ -15,6 +20,8 @@
 
 # Local secrets and environment overrides
 .env
+.env.*
+!.env.example
 appsettings.Local.json
 
 # Test output
