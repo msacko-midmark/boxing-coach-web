@@ -9,8 +9,8 @@ namespace BoxingCoach.Web.Data;
 /// <remarks>
 /// This bootstrapper belongs to the composition boundary rather than request handling. It creates
 /// its own dependency-injection scope, migrates the schema before querying it, reconciles configured
-/// administrator memberships, and inserts the built-in workout catalog only when no plans exist.
-/// Existing catalog data is never overwritten.
+/// administrator memberships, and inserts the original catalog only when no plans exist.
+/// Boxer-inspired plans are added independently without overwriting existing plans.
 /// </remarks>
 public static class SeedData
 {
@@ -34,7 +34,10 @@ public static class SeedData
         await dbContext.Database.MigrateAsync();
         await SeedAdministratorsAsync(scope.ServiceProvider);
 
-        if (await dbContext.WorkoutPlans.AnyAsync())
+        var catalogExists = await dbContext.WorkoutPlans.AnyAsync();
+        await SeedBoxerStylesAsync(dbContext);
+
+        if (catalogExists)
         {
             return;
         }
@@ -60,6 +63,54 @@ public static class SeedData
                 ("Easy rope", "Keep the pace conversational.", 3, 120),
                 ("Flow shadowboxing", "No power. Stay loose and move after every combination.", 4, 120),
                 ("Mobility reset", "Open the hips, thoracic spine, and shoulders without forcing range.", 2, 180)));
+
+        await dbContext.SaveChangesAsync();
+    }
+
+    public static async Task SeedBoxerStylesAsync(ApplicationDbContext dbContext)
+    {
+        var existingStyles = await dbContext.WorkoutPlans
+            .Where(plan => plan.BoxerStyle != null)
+            .Select(plan => plan.BoxerStyle)
+            .ToListAsync();
+
+        var inspired = new (string Boxer, WorkoutPlan Plan)[]
+        {
+            ("Muhammad Ali", CreatePlan("Float and Jab", "Technique", "Practice mobile jabs and controlled exits.", 30, 2,
+                ("Footwork and stance", "Step without crossing your feet.", 3, 120),
+                ("Moving jab", "Jab while moving, then recover your guard.", 3, 180),
+                ("Jab and pivot", "Pivot under control after the jab.", 3, 120))),
+            ("Mike Tyson", CreatePlan("Compact Pressure", "Power", "Practice defensive movement and short combinations.", 35, 4,
+                ("Slip and step", "Move from the legs without losing balance.", 3, 120),
+                ("Body-head combinations", "Keep punches compact and hands high.", 4, 180),
+                ("Hook and exit", "Turn the hips and step out under control.", 3, 120))),
+            ("Floyd Mayweather Jr.", CreatePlan("Defense and Counters", "Defense", "Practice controlled defense followed by a response.", 30, 3,
+                ("Guard and footwork", "Keep your eyes on the target and stay balanced.", 3, 120),
+                ("Catch and counter", "Catch lightly and return a straight punch.", 3, 180),
+                ("Defend and pivot", "Recover your guard before pivoting.", 3, 120))),
+            ("Thomas Hearns", CreatePlan("Long Range Straight Shots", "Technique", "Work on distance, the jab, and straight punches.", 30, 3,
+                ("Range-finding jab", "Stay balanced rather than reaching.", 3, 120),
+                ("Jab and rear straight", "Turn through the rear hip and recover.", 4, 180),
+                ("Step back and jab", "Keep your stance when creating distance.", 3, 120))),
+            ("Terence Crawford", CreatePlan("Switch and Counter", "Technique", "Explore stance transitions slowly and counter with control.", 35, 4,
+                ("Stance transitions", "Move deliberately and retain your guard.", 3, 120),
+                ("Jab from each stance", "Maintain balance before adding speed.", 4, 120),
+                ("Defend and respond", "Choose a simple counter after each defense.", 3, 180))),
+            ("Vasiliy Lomachenko", CreatePlan("Angles and Footwork", "Technique", "Practice deliberate steps and angles around a target.", 30, 4,
+                ("Footwork squares", "Take small steps and stay in stance.", 3, 120),
+                ("Jab and angle", "Move your feet before throwing again.", 4, 120),
+                ("Pivot and combination", "Reset your balance after each pivot.", 3, 180)))
+        };
+
+        foreach (var (boxer, plan) in inspired)
+        {
+            if (existingStyles.Contains(boxer, StringComparer.Ordinal))
+            {
+                continue;
+            }
+            plan.BoxerStyle = boxer;
+            dbContext.WorkoutPlans.Add(plan);
+        }
 
         await dbContext.SaveChangesAsync();
     }

@@ -1,0 +1,76 @@
+@page "/workouts/create"
+@using System.ComponentModel.DataAnnotations
+@attribute [Authorize]
+@inject CommunityWorkoutService Workouts
+@inject NavigationManager Navigation
+
+<PageTitle>Create workout | Cornerwork</PageTitle>
+
+<div class="page-shell narrow-shell">
+    <header class="page-heading"><div><span class="eyebrow">Build your rounds</span><h1>Create a workout.</h1>
+        <p>Your workout will be visible to all signed-in users. Avoid including private information.</p></div></header>
+
+    <EditForm Model="plan" OnValidSubmit="SaveAsync" class="training-form">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <div class="form-section"><label for="name">Workout name</label><InputText id="name" class="form-control" maxlength="100" @bind-Value="plan.Name" /></div>
+        <div class="form-section"><label for="focus">Focus</label><InputSelect id="focus" class="form-select" @bind-Value="plan.Focus">
+            @foreach (var focus in CommunityWorkoutService.Focuses) { <option value="@focus">@focus</option> }
+        </InputSelect></div>
+        <div class="form-section"><label for="description">Description</label><InputTextArea id="description" class="form-control" maxlength="300" @bind-Value="plan.Description" /></div>
+        <div class="form-grid">
+            <div class="form-section"><label for="minutes">Estimated minutes (10-180)</label><InputNumber id="minutes" class="form-control" min="10" max="180" @bind-Value="plan.DurationMinutes" /></div>
+            <div class="form-section"><label for="difficulty">Difficulty (1-5)</label><InputNumber id="difficulty" class="form-control" min="1" max="5" @bind-Value="plan.Difficulty" /></div>
+        </div>
+        <h2>Exercises</h2>
+        <p>Add 1 to 12 exercises in the order you want to perform them.</p>
+        @foreach (var exercise in exercises)
+        {
+            <fieldset @key="exercise" class="form-section">
+                <legend>Exercise @(exercises.IndexOf(exercise) + 1)</legend>
+                <label>Name <InputText class="form-control" maxlength="100" @bind-Value="exercise.Name" /></label>
+                <label>Coaching cue (optional) <InputText class="form-control" maxlength="180" @bind-Value="exercise.CoachingCue" /></label>
+                <label>Rounds (1-20) <InputNumber class="form-control" min="1" max="20" @bind-Value="exercise.Rounds" /></label>
+                <label>Seconds per round (15-600) <InputNumber class="form-control" min="15" max="600" @bind-Value="exercise.SecondsPerRound" /></label>
+                <button type="button" class="btn btn-outline-secondary" disabled="@(exercises.Count == 1)" @onclick="() => exercises.Remove(exercise)">Remove exercise</button>
+            </fieldset>
+        }
+        <button type="button" class="btn btn-outline-secondary" disabled="@(exercises.Count >= CommunityWorkoutService.MaximumExercises)" @onclick="AddExercise">Add exercise</button>
+        @if (errorMessage is not null) { <p class="form-error" role="alert">@errorMessage</p> }
+        <div class="form-section"><button class="btn btn-primary" type="submit" disabled="@saving">Save shared workout</button></div>
+    </EditForm>
+</div>
+
+@code {
+    private readonly WorkoutPlan plan = new() { Focus = "Technique", DurationMinutes = 30, Difficulty = 2 };
+    private readonly List<WorkoutExercise> exercises = [new() { Rounds = 3, SecondsPerRound = 120 }];
+    private string? errorMessage;
+    private bool saving;
+
+    private void AddExercise()
+    {
+        if (exercises.Count < CommunityWorkoutService.MaximumExercises)
+            exercises.Add(new WorkoutExercise { Rounds = 3, SecondsPerRound = 120 });
+    }
+
+    private async Task SaveAsync()
+    {
+        if (saving) return;
+        saving = true;
+        errorMessage = null;
+        try
+        {
+            plan.Exercises = exercises;
+            await Workouts.CreateAsync(plan);
+            Navigation.NavigateTo("workouts?created=true");
+        }
+        catch (ValidationException exception)
+        {
+            errorMessage = exception.Message;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+}

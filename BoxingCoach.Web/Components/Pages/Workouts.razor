@@ -10,7 +10,10 @@
 <div class="page-shell">
     <header class="page-heading">
         <div><span class="eyebrow">The program</span><h1>Pick your rounds.</h1><p>Recommendations put your goal first, then match your level and available time.</p></div>
+        <a class="btn btn-primary" href="workouts/create">Create a workout</a>
     </header>
+
+    @if (Created) { <p role="status">Your workout was added for all signed-in users.</p> }
 
     <div class="filter-row" aria-label="Workout focus filters">
         @foreach (var focus in focuses)
@@ -19,20 +22,32 @@
         }
     </div>
 
+    <div class="form-section">
+        <label for="boxer-style">Boxer-inspired style</label>
+        <select id="boxer-style" class="form-select" @bind="selectedStyle">
+            <option value="">All styles</option>
+            @foreach (var style in styles) { <option value="@style">@style</option> }
+        </select>
+        <p>These are original workouts inspired by fighting styles, not boxers' actual routines or endorsements.</p>
+    </div>
+
+    @if (!FilteredPlans.Any()) { <p>No workouts match these filters.</p> }
     <div class="workout-grid full-grid">
         @foreach (var plan in FilteredPlans)
         {
             <article class="workout-card @(recommendedIds.Contains(plan.Id) ? "recommended" : null)">
                 <div class="card-topline">
                     <span class="focus-tag">@plan.Focus</span>
+                    @if (plan.IsCommunityCreated) { <span class="focus-tag">Community workout</span> }
                     @if (recommendedIds.Contains(plan.Id)) { <span class="coach-pick">Coach pick</span> }
                 </div>
                 <h2>@plan.Name</h2>
+                @if (plan.BoxerStyle is not null) { <p>Inspired by @plan.BoxerStyle</p> }
                 <p>@plan.Description</p>
                 <ol class="exercise-list">
                     @foreach (var exercise in plan.Exercises.OrderBy(item => item.Sequence))
                     {
-                        <li><span>@exercise.Name</span><small>@exercise.Rounds x @FormatDuration(exercise.SecondsPerRound)</small></li>
+                        <li><span>@exercise.Name @if (!string.IsNullOrWhiteSpace(exercise.CoachingCue)) { <small>@exercise.CoachingCue</small> }</span><small>@exercise.Rounds x @FormatDuration(exercise.SecondsPerRound)</small></li>
                     }
                 </ol>
                 <div class="workout-meta"><strong>~@plan.DurationMinutes min estimated</strong><span>Level @plan.Difficulty</span></div>
@@ -44,11 +59,16 @@
 </div>
 
 @code {
-    private readonly string[] focuses = ["All", "Technique", "Conditioning", "Defense", "Power", "Recovery"];
+    [SupplyParameterFromQuery(Name = "created")] public bool Created { get; set; }
+    private readonly string[] focuses = ["All", .. CommunityWorkoutService.Focuses];
     private string selectedFocus = "All";
+    private string selectedStyle = "";
     private List<WorkoutPlan> plans = [];
+    private List<string> styles = [];
     private HashSet<int> recommendedIds = [];
-    private IEnumerable<WorkoutPlan> FilteredPlans => selectedFocus == "All" ? plans : plans.Where(plan => plan.Focus == selectedFocus);
+    private IEnumerable<WorkoutPlan> FilteredPlans => plans.Where(plan =>
+        (selectedFocus == "All" || plan.Focus == selectedFocus) &&
+        (selectedStyle == "" || plan.BoxerStyle == selectedStyle));
 
     private static string FormatDuration(int seconds) => seconds switch
     {
@@ -64,6 +84,7 @@
 
         await using var dbContext = await DbContextFactory.CreateDbContextAsync();
         plans = await dbContext.WorkoutPlans.Include(plan => plan.Exercises).OrderBy(plan => plan.Difficulty).ToListAsync();
+        styles = plans.Where(plan => plan.BoxerStyle is not null).Select(plan => plan.BoxerStyle!).Distinct().Order().ToList();
         var profile = await dbContext.AthleteProfiles.SingleOrDefaultAsync(item => item.UserId == user.Id)
             ?? new AthleteProfile { UserId = user.Id };
         recommendedIds = (await Coach.GetRecommendationsAsync(profile)).Select(plan => plan.Id).ToHashSet();

@@ -37,6 +37,11 @@ public class WorkoutPlan
     [Range(1, 5)]
     public int Difficulty { get; set; }
 
+    [MaxLength(100)]
+    public string? BoxerStyle { get; set; }
+
+    public bool IsCommunityCreated { get; set; }
+
     /// <summary>
     /// Gets or sets the ordered exercise definitions that compose this plan.
     /// </summary>
