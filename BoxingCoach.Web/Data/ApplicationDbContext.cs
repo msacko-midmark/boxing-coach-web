@@ -45,6 +45,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     /// Gets the immutable-in-intent records of workouts completed by athletes.
     /// </summary>
     public DbSet<WorkoutSession> WorkoutSessions => Set<WorkoutSession>();
+    public DbSet<WeeklyWorkout> WeeklyWorkouts => Set<WeeklyWorkout>();
 
     /// <summary>
     /// Configures relational constraints that cannot be expressed completely through data
@@ -74,6 +75,20 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             .HasOne(session => session.WorkoutPlan)
             .WithMany()
             .HasForeignKey(session => session.WorkoutPlanId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<WorkoutSession>()
+            .HasIndex(session => session.PlayerSessionId)
+            .IsUnique();
+
+        builder.Entity<WeeklyWorkout>()
+            .HasIndex(item => new { item.UserId, item.WeekStart, item.DayOffset })
+            .IsUnique();
+
+        builder.Entity<WeeklyWorkout>()
+            .HasOne(item => item.WorkoutPlan)
+            .WithMany()
+            .HasForeignKey(item => item.WorkoutPlanId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

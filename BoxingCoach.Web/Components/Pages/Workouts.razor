@@ -52,6 +52,7 @@
                 </ol>
                 <div class="workout-meta"><strong>~@plan.DurationMinutes min estimated</strong><span>Level @plan.Difficulty</span></div>
                 <p>Listed drills: @FormatDuration(plan.Exercises.Sum(item => item.Rounds * item.SecondsPerRound)). Rest, warm-up, and cooldown are not specified.</p>
+                <a href="workouts/play/@plan.Id">Start guided workout</a>
                 <a class="card-action" href="log/@plan.Id">Log this workout <span aria-hidden="true">-></span></a>
             </article>
         }

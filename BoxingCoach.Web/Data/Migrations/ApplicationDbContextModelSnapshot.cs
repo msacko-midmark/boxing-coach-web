@@ -114,6 +114,38 @@ namespace BoxingCoach.Web.Migrations
                     b.ToTable("AthleteProfiles");
                 });
 
+            modelBuilder.Entity("BoxingCoach.Web.Data.WeeklyWorkout", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DayOffset")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Skipped")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("WeekStart")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("WorkoutPlanId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkoutPlanId");
+
+                    b.HasIndex("UserId", "WeekStart", "DayOffset")
+                        .IsUnique();
+
+                    b.ToTable("WeeklyWorkouts");
+                });
+
             modelBuilder.Entity("BoxingCoach.Web.Data.WorkoutExercise", b =>
                 {
                     b.Property<int>("Id")
@@ -197,10 +229,13 @@ namespace BoxingCoach.Web.Migrations
                     b.Property<DateTime>("CompletedAtUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("CompletedRounds")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("Effort")
+                    b.Property<int?>("Effort")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Notes")
@@ -208,7 +243,10 @@ namespace BoxingCoach.Web.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("Rating")
+                    b.Property<Guid?>("PlayerSessionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("Rating")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("UserId")
@@ -219,6 +257,9 @@ namespace BoxingCoach.Web.Migrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PlayerSessionId")
+                        .IsUnique();
 
                     b.HasIndex("WorkoutPlanId");
 
@@ -372,6 +413,17 @@ namespace BoxingCoach.Web.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("BoxingCoach.Web.Data.WeeklyWorkout", b =>
+                {
+                    b.HasOne("BoxingCoach.Web.Data.WorkoutPlan", "WorkoutPlan")
+                        .WithMany()
+                        .HasForeignKey("WorkoutPlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("WorkoutPlan");
                 });
 
             modelBuilder.Entity("BoxingCoach.Web.Data.WorkoutExercise", b =>

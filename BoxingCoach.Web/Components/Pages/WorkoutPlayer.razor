@@ -1,0 +1,104 @@
+@page "/workouts/play/{PlanId:int}"
+@attribute [Authorize]
+@implements IAsyncDisposable
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject UserManager<ApplicationUser> UserManager
+@inject IDbContextFactory<ApplicationDbContext> DbContextFactory
+@inject IJSRuntime JS
+
+<PageTitle>Workout player | Cornerwork</PageTitle>
+<div class="page-shell narrow-shell">
+    @if (loading) { <p>Loading workout...</p> }
+    else if (plan is null || userId is null) { <p role="alert">This workout is unavailable.</p> }
+    else
+    {
+        <header class="page-heading"><div><span class="eyebrow">Guided rounds</span><h1>@plan.Name</h1>
+            <p>The timer continues in the background and after a reload in this tab. Pausing stops the clock.</p></div></header>
+        <div id="workout-player" class="training-form">
+            <div class="form-section"><label for="rest-seconds">Rest between rounds and drills (seconds)</label>
+                <input id="rest-seconds" class="form-control" type="number" min="0" max="300" value="60" />
+                <small>Rest is not specified in the workout; change this before starting.</small></div>
+            <div class="form-section"><label><input id="player-sound" type="checkbox" /> Sound at transitions</label>
+                <label><input id="player-vibration" type="checkbox" /> Vibration where supported</label></div>
+            <p>Background alerts depend on your browser and device; they may be delayed or suppressed.</p>
+            <h2 id="player-stage">Ready to begin</h2>
+            <p id="player-round"></p>
+            <p id="player-time" aria-label="Time remaining"></p>
+            <p id="player-cue"></p>
+            <p id="player-next"></p>
+            <p id="player-message" role="status" aria-live="polite"></p>
+            <button type="button" class="btn btn-primary" id="player-start">Start workout</button>
+            <button type="button" class="btn btn-outline-secondary" id="player-pause" hidden>Pause</button>
+            <button type="button" class="btn btn-outline-secondary" id="player-skip" hidden>Skip current interval</button>
+            <p><a href="history">View history</a> · <a href="workouts">Back to workouts</a></p>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int PlanId { get; set; }
+    private WorkoutPlan? plan;
+    private string? userId;
+    private bool loading = true;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<WorkoutPlayer>? callback;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = await UserManager.GetUserAsync((await AuthenticationStateProvider.GetAuthenticationStateAsync()).User);
+        if (user is not null)
+        {
+            userId = user.Id;
+            await using var db = await DbContextFactory.CreateDbContextAsync();
+            plan = await db.WorkoutPlans.Include(item => item.Exercises).SingleOrDefaultAsync(item => item.Id == PlanId);
+        }
+        loading = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || plan is null || userId is null) return;
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Pages/WorkoutPlayer.razor.js");
+        callback = DotNetObjectReference.Create(this);
+        await module.InvokeVoidAsync("initialize", userId, plan.Id,
+            plan.Exercises.OrderBy(item => item.Sequence).Select(item => new
+            {
+                item.Name, item.CoachingCue, item.Rounds, item.SecondsPerRound
+            }), callback);
+    }
+
+    [JSInvokable]
+    public async Task SaveCompletedAsync(string sessionId, int completedRounds, int elapsedSeconds)
+    {
+        var user = await UserManager.GetUserAsync((await AuthenticationStateProvider.GetAuthenticationStateAsync()).User);
+        if (user is null || user.Id != userId) throw new InvalidOperationException("Your session has expired. Sign in again to save.");
+        if (!Guid.TryParse(sessionId, out var id) || completedRounds < 1 || elapsedSeconds < 1 || elapsedSeconds > 604800)
+            throw new InvalidOperationException("Invalid workout completion.");
+        await using var db = await DbContextFactory.CreateDbContextAsync();
+        var existing = await db.WorkoutSessions.SingleOrDefaultAsync(item => item.PlayerSessionId == id);
+        if (existing is not null)
+        {
+            if (existing.UserId != user.Id || existing.WorkoutPlanId != PlanId) throw new InvalidOperationException("Workout session conflict.");
+            return;
+        }
+        var totalRounds = await db.WorkoutExercises.Where(item => item.WorkoutPlanId == PlanId).SumAsync(item => (int?)item.Rounds) ?? 0;
+        if (completedRounds > totalRounds) throw new InvalidOperationException("Invalid completed round count.");
+        db.WorkoutSessions.Add(new WorkoutSession
+        {
+            UserId = user.Id, WorkoutPlanId = PlanId, PlayerSessionId = id,
+            CompletedAtUtc = DateTime.UtcNow, DurationMinutes = Math.Max(1, (int)Math.Ceiling(elapsedSeconds / 60.0)),
+            CompletedRounds = completedRounds
+        });
+        await db.SaveChangesAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (module is not null)
+        {
+            try { await module.InvokeVoidAsync("dispose"); await module.DisposeAsync(); }
+            catch (JSDisconnectedException) { }
+        }
+        callback?.Dispose();
+    }
+}

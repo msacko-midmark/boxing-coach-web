@@ -96,7 +96,11 @@ public class WorkoutCreationTests
         db.ChangeTracker.Clear();
 
         Assert.AreEqual("Existing plan", (await db.WorkoutPlans.SingleAsync(plan => plan.Id == 42)).Name);
-        Assert.AreEqual(42, (await db.WorkoutSessions.SingleAsync()).WorkoutPlanId);
+        var oldSession = await db.WorkoutSessions.SingleAsync();
+        Assert.AreEqual(42, oldSession.WorkoutPlanId);
+        Assert.AreEqual(5, oldSession.Effort);
+        Assert.AreEqual(3, oldSession.Rating);
+        Assert.IsNull(oldSession.CompletedRounds);
         var inspired = await db.WorkoutPlans.Where(plan => plan.BoxerStyle != null).Include(plan => plan.Exercises).ToListAsync();
         Assert.HasCount(6, inspired);
         Assert.AreEqual(6, inspired.Select(plan => plan.BoxerStyle).Distinct().Count());

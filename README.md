@@ -16,6 +16,8 @@ Cornerwork blends three activities into one coaching workflow:
 - Workout creation: signed-in users can create shared workouts with ordered exercises. All signed-in users can see and log them; do not include private information. Community workouts are not reviewed or included in coach recommendations; moderation and abuse controls are needed before broad public use.
 - Boxer-inspired styles: filter original workouts inspired by Ali, Tyson, Mayweather, Hearns, Crawford, and Lomachenko. These are not their actual training routines or endorsements.
 - Workout logging: athletes record session intensity, perceived effort, and personal notes for trend analysis.
+- Guided player: run drills and adjustable rest intervals, pause or skip, and optionally enable sound and vibration. Timers use deadlines rather than tick counts; browser background alerts may be delayed. Progress is kept in the current tab's session storage for reload/reconnect, not across tabs or after closing the tab. A workout with at least one timed round automatically saves when connected; leave the page open or reopen it in the same tab to retry after an interruption. History records the server save time and rounded timer duration, excluding pauses; timed rounds are not proof that a drill was physically performed.
+- Weekly plan: a UTC Monday-to-Sunday schedule uses the training-days preference and suggests technique, conditioning, and recovery. Move or skip sessions; changes are saved to the account, and preference changes apply when a future week is generated.
 
 The app is designed for a single-user or small-team environment and emphasizes simplicity, privacy, and repeatable coaching decisions.
 
@@ -69,7 +71,7 @@ Account POST requests are rate limited by the connecting IP, and repeated failed
 - The `DatabaseBackups__Directory` setting can redirect backups to durable storage.
 - Restores create a `pre-restore` snapshot before replacing current data.
 - The backup lock is process-local and is not a distributed lock for multi-instance coordination.
-- Account deletion removes profile and session data from the active database. Existing backups may retain deleted data; operators must define retention, secure backups, and handle deletion if restoring an older snapshot.
+- Account deletion removes profile, session, and weekly-plan data from the active database. Existing backups may retain deleted data; operators must define retention, secure backups, and handle deletion if restoring an older snapshot.
 
 ## Railway deployment with SQLite
 
@@ -101,6 +103,7 @@ For non-Railway hosting or an isolated local production-mode test, `DataProtecti
 ```powershell
 dotnet build .\BoxingCoach.Web.slnx --configuration Release
 dotnet test .\BoxingCoach.Web.slnx --configuration Release --no-build
+node --test .\BoxingCoach.Web.Tests\workout-player.test.mjs
 ```
 
 ## Script helpers
