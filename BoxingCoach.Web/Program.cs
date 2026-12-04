@@ -56,6 +56,13 @@ builder.Services.AddAuthentication(options =>
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 connectionString = SqliteStorage.Prepare(connectionString, builder.Configuration["SQLITE_DB_PATH"], isRailway, builder.Configuration["RAILWAY_VOLUME_MOUNT_PATH"]);
 builder.Configuration["ConnectionStrings:DefaultConnection"] = connectionString;
+
+var keysDirectoryPath = isRailway ? "/data/keys" : builder.Configuration["DataProtection:KeysDirectory"];
+if (!string.IsNullOrWhiteSpace(keysDirectoryPath))
+{
+    DataProtectionStorage.Configure(builder.Services, keysDirectoryPath);
+}
+
 // Persistence: components and services request short-lived contexts from the factory. This avoids
 // retaining a non-thread-safe DbContext for the longer lifetime of a Blazor Server circuit.
 // The factory pattern is important here because a Blazor Server circuit can survive across user
